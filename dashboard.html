@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard — PitchHub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <nav class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <a href="index.html" class="text-xl font-bold text-indigo-600">PitchHub</a>
+    <div class="flex items-center gap-5">
+      <a href="submit.html" class="text-sm font-medium text-indigo-600 hover:underline">+ New Pitch</a>
+      <div id="nav-auth" class="flex items-center gap-4"></div>
+    </div>
+  </nav>
+
+  <main class="flex-1 max-w-5xl w-full mx-auto p-6 space-y-8">
+    <!-- Header -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900" id="welcome-name">Dashboard</h1>
+        <p class="text-sm text-slate-500" id="user-meta">Loading profile...</p>
+      </div>
+      <a href="submit.html" class="px-5 py-2.5 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700">
+        Submit New Pitch
+      </a>
+    </div>
+
+    <!-- My Pitches -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6">
+      <h2 class="text-lg font-bold text-slate-900 mb-4">My Submitted Pitches</h2>
+      <div id="my-pitches" class="space-y-3">
+        <p class="text-sm text-slate-500">Loading your pitches...</p>
+      </div>
+    </section>
+
+    <!-- Incoming Interests -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6">
+      <h2 class="text-lg font-bold text-slate-900 mb-4">Incoming Investor / Partner Messages</h2>
+      <div id="incoming-messages" class="space-y-3">
+        <p class="text-sm text-slate-500">Loading messages...</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    function escapeHtml(str = '') {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function statusBadge(status) {
+      if (status === 'approved') return 'bg-emerald-100 text-emerald-700';
+      if (status === 'rejected') return 'bg-red-100 text-red-700';
+      return 'bg-amber-100 text-amber-800';
+    }
+
+    async function deletePitch(id) {
+      if (!confirm('Delete this pitch permanently?')) return;
+      const { error } = await db.from('pitches').delete().eq('id', id);
+      if (error) return alert(error.message);
+      loadDashboard();
+    }
+
+    async function loadDashboard() {
+      const user = await requireAuth();
+      if (!user) return;
+
+      await updateNavbar();
+      const profile = await getCurrentProfile();
+
+      if (profile) {
+        document.getElementById('welcome-name').textContent = `Welcome, ${profile.full_name}`;
+        const badge = profile.is_verified ? ' • Verified' : '';
+        document.getElementById('user-meta').textContent = `Role: ${profile.role}${badge}`;
+      }
+
+      // Load my pitches
+      const { data: pitches, error: pErr } = await db
+        .from('pitches')
+        .select('*')
+        .eq('user_id', user.id)
+        .order('created_at', { ascending: false });
+
+      const pitchesEl = document.getElementById('my-pitches');
+      if (pErr) {
+        pitchesEl.innerHTML = `<p class="text-sm text-red-600">${escapeHtml(pErr.message)}</p>`;
+      } else if (!pitches || pitches.length === 0) {
+        pitchesEl.innerHTML = `<p class="text-sm text-slate-500">You haven't submitted any pitches yet.</p>`;
+      } else {
+        pitchesEl.innerHTML = pitches.map(p => `
+          <div class="border border-slate-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 mb-1">
+                <a href="pitch.html?id=${encodeURIComponent(p.id)}" class="font-bold text-slate-900 hover:text-indigo-600">
+                  ${escapeHtml(p.title)}
+                </a>
+                <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${statusBadge(p.status)}">
+                  ${escapeHtml(p.status)}
+                </span>
+                ${p.is_featured ? '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Featured</span>' : ''}
+              </div>
+              <p class="text-xs text-slate-500">${escapeHtml(p.category)} • ${escapeHtml(p.funding_needed)} (${escapeHtml(p.equity_offered)})</p>
+            </div>
+            <button onclick="deletePitch('${p.id}')" class="text-xs font-medium text-red-600 hover:underline">
+              Delete
+            </button>
+          </div>
+        `).join('');
+      }
+
+      // Load incoming interests on my pitches
+      const pitchIds = (pitches || []).map(p => p.id);
+      const msgEl = document.getElementById('incoming-messages');
+
+      if (pitchIds.length === 0) {
+        msgEl.innerHTML = `<p class="text-sm text-slate-500">No messages yet.</p>`;
+        return;
+      }
+
+      const { data: interests, error: iErr } = await db
+        .from('interests')
+        .select('*, pitches(title), profiles(full_name)')
+        .in('pitch_id', pitchIds)
+        .order('created_at', { ascending: false });
+
+      if (iErr) {
+        msgEl.innerHTML = `<p class="text-sm text-red-600">${escapeHtml(iErr.message)}</p>`;
+      } else if (!interests || interests.length === 0) {
+        msgEl.innerHTML = `<p class="text-sm text-slate-500">No investor/partner messages yet.</p>`;
+      } else {
+        msgEl.innerHTML = interests.map(m => `
+          <div class="border border-slate-200 rounded-xl p-4 bg-slate-50">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+              <span class="text-sm font-bold text-slate-900">
+                ${escapeHtml(m.profiles?.full_name || 'Investor')}
+              </span>
+              <span class="text-xs text-slate-500">
+                On: ${escapeHtml(m.pitches?.title || 'Pitch')}
+              </span>
+            </div>
+            <p class="text-sm text-slate-700 mb-2 whitespace-pre-line">${escapeHtml(m.message)}</p>
+            <p class="text-xs font-medium text-indigo-700">Contact: ${escapeHtml(m.contact_info)}</p>
+          </div>
+        `).join('');
+      }
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>

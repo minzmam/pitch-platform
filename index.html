@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PitchHub — Entrepreneur Pitches, Partnerships & Funding</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <nav class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <a href="index.html" class="text-xl font-bold text-indigo-600">PitchHub</a>
+    <div class="flex items-center gap-5">
+      <a href="submit.html" class="text-sm font-medium text-slate-700 hover:text-indigo-600">Submit Pitch</a>
+      <div id="nav-auth" class="flex items-center gap-4"></div>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <header class="bg-white border-b border-slate-200 py-12 px-6">
+    <div class="max-w-5xl mx-auto text-center">
+      <h1 class="text-3xl sm:text-4xl font-bold text-slate-900 mb-3">
+        Where Young Entrepreneurs Meet Partners & Funding
+      </h1>
+      <p class="text-slate-600 max-w-2xl mx-auto mb-7">
+        Browse vetted startup pitches, explore equity or revenue-share opportunities, and post your own idea for free.
+      </p>
+      <div class="flex flex-wrap justify-center gap-3">
+        <a href="submit.html" class="px-5 py-2.5 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700">
+          Post Your Pitch
+        </a>
+        <a href="#pitches-section" class="px-5 py-2.5 bg-slate-100 text-slate-800 font-semibold rounded-lg hover:bg-slate-200">
+          Explore Pitches
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="pitches-section" class="flex-1 max-w-6xl w-full mx-auto px-6 py-10 space-y-10">
+
+    <!-- Featured Section -->
+    <section id="featured-section" class="hidden">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-xl font-bold text-slate-900">Featured Pitches</h2>
+        <span class="text-xs font-semibold uppercase tracking-wide px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">
+          Spotlight
+        </span>
+      </div>
+      <div id="featured-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- Search & Filter Bar -->
+    <section class="bg-white p-4 rounded-xl border border-slate-200 flex flex-col sm:flex-row gap-3">
+      <input type="text" id="search-input"
+        class="flex-1 px-3.5 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+        placeholder="Search by title, city, or idea..." />
+      <select id="category-filter"
+        class="px-3.5 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        <option value="ALL">All Categories</option>
+        <option value="Tech">Tech & Software</option>
+        <option value="Agriculture">Agriculture & AgriTech</option>
+        <option value="E-Commerce">E-Commerce & Retail</option>
+        <option value="Education">Education & EdTech</option>
+        <option value="Services">Services & Logistics</option>
+        <option value="Health">Health & Biotech</option>
+      </select>
+    </section>
+
+    <!-- All Approved Pitches -->
+    <section>
+      <h2 class="text-xl font-bold text-slate-900 mb-4">Latest Approved Pitches</h2>
+      <div id="pitches-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <p class="text-slate-500 text-sm">Loading pitches...</p>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-white border-t border-slate-200 px-6 py-6 text-center text-xs text-slate-500">
+    <p class="mb-1">PitchHub connects entrepreneurs and potential partners. Always perform independent due diligence before transferring funds or signing agreements.</p>
+    <p>© <span id="year"></span> PitchHub</p>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    document.getElementById('year').textContent = new Date().getFullYear();
+
+    let allPitches = [];
+
+    function escapeHtml(str = '') {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function renderCard(pitch, featured = false) {
+      const profile = pitch.profiles || {};
+      const verifiedBadge = profile.is_verified
+        ? `<span class="text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Verified</span>`
+        : '';
+      const featuredBorder = featured ? 'border-amber-300 ring-1 ring-amber-200' : 'border-slate-200';
+
+      return `
+        <article class="bg-white rounded-xl border ${featuredBorder} p-5 flex flex-col justify-between shadow-sm hover:shadow transition">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
+                ${escapeHtml(pitch.category)}
+              </span>
+              ${verifiedBadge}
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 mb-1.5">${escapeHtml(pitch.title)}</h3>
+            <p class="text-sm text-slate-600 mb-4">${escapeHtml(pitch.summary)}</p>
+          </div>
+
+          <div class="space-y-3 pt-3 border-t border-slate-100">
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <div class="bg-slate-50 p-2 rounded-lg">
+                <div class="text-slate-400">Funding Needed</div>
+                <div class="font-semibold text-slate-800">${escapeHtml(pitch.funding_needed)}</div>
+              </div>
+              <div class="bg-slate-50 p-2 rounded-lg">
+                <div class="text-slate-400">Equity / Terms</div>
+                <div class="font-semibold text-slate-800">${escapeHtml(pitch.equity_offered)}</div>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-slate-500">
+              <span>${escapeHtml(pitch.location || 'Remote / Pakistan')}</span>
+              <a href="pitch.html?id=${encodeURIComponent(pitch.id)}" class="font-semibold text-indigo-600 hover:underline">
+                View Pitch →
+              </a>
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function applyFilters() {
+      const q = document.getElementById('search-input').value.trim().toLowerCase();
+      const cat = document.getElementById('category-filter').value;
+
+      const filtered = allPitches.filter(p => {
+        const matchesCat = cat === 'ALL' || p.category === cat;
+        const haystack = `${p.title} ${p.summary} ${p.location || ''} ${p.category}`.toLowerCase();
+        const matchesQuery = !q || haystack.includes(q);
+        return matchesCat && matchesQuery;
+      });
+
+      const featured = filtered.filter(p => p.is_featured);
+      const featuredSection = document.getElementById('featured-section');
+      const featuredGrid = document.getElementById('featured-grid');
+
+      if (featured.length > 0) {
+        featuredSection.classList.remove('hidden');
+        featuredGrid.innerHTML = featured.map(p => renderCard(p, true)).join('');
+      } else {
+        featuredSection.classList.add('hidden');
+      }
+
+      const grid = document.getElementById('pitches-grid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `<p class="text-slate-500 text-sm col-span-full">No pitches match your search yet.</p>`;
+      } else {
+        grid.innerHTML = filtered.map(p => renderCard(p, false)).join('');
+      }
+    }
+
+    async function loadPitches() {
+      const { data, error } = await db
+        .from('pitches')
+        .select('*, profiles(full_name, is_verified)')
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false });
+
+      const grid = document.getElementById('pitches-grid');
+      if (error) {
+        grid.innerHTML = `<p class="text-red-600 text-sm col-span-full">Error loading pitches: ${escapeHtml(error.message)}</p>`;
+        return;
+      }
+
+      allPitches = data || [];
+      applyFilters();
+    }
+
+    document.getElementById('search-input').addEventListener('input', applyFilters);
+    document.getElementById('category-filter').addEventListener('change', applyFilters);
+
+    (async () => {
+      await updateNavbar();
+      await loadPitches();
+    })();
+  </script>
+</body>
+</html>

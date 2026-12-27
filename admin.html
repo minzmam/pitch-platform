@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel — PitchHub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <nav class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <a href="index.html" class="text-xl font-bold text-indigo-600">PitchHub <span class="text-xs font-semibold text-orange-600">Admin</span></a>
+    <div id="nav-auth" class="flex items-center gap-4"></div>
+  </nav>
+
+  <main class="flex-1 max-w-6xl w-full mx-auto p-6 space-y-6">
+    <div id="admin-guard" class="hidden bg-red-50 border border-red-200 text-red-700 rounded-xl p-6 text-center">
+      Access denied. This page is restricted to administrators.
+    </div>
+
+    <div id="admin-content" class="hidden space-y-6">
+      <div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900">Moderation & Revenue Panel</h1>
+          <p class="text-sm text-slate-500">Approve pitches, feature paid listings, and verify founders.</p>
+        </div>
+        <select id="status-filter" onchange="loadAllPitches()"
+          class="px-3.5 py-2 border border-slate-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="ALL">All Statuses</option>
+          <option value="pending">Pending Only</option>
+          <option value="approved">Approved Only</option>
+          <option value="rejected">Rejected Only</option>
+        </select>
+      </div>
+
+      <div id="admin-pitches" class="space-y-4">
+        <p class="text-sm text-slate-500">Loading pitches...</p>
+      </div>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    function escapeHtml(str = '') {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function statusBadge(status) {
+      if (status === 'approved') return 'bg-emerald-100 text-emerald-700';
+      if (status === 'rejected') return 'bg-red-100 text-red-700';
+      return 'bg-amber-100 text-amber-800';
+    }
+
+    async function setStatus(id, status) {
+      const { error } = await db.from('pitches').update({ status }).eq('id', id);
+      if (error) return alert(error.message);
+      loadAllPitches();
+    }
+
+    async function toggleFeatured(id, current) {
+      const { error } = await db.from('pitches').update({ is_featured: !current }).eq('id', id);
+      if (error) return alert(error.message);
+      loadAllPitches();
+    }
+
+    async function toggleVerified(userId, current) {
+      const { error } = await db.from('profiles').update({ is_verified: !current }).eq('id', userId);
+      if (error) return alert(error.message);
+      loadAllPitches();
+    }
+
+    async function deletePitch(id) {
+      if (!confirm('Permanently delete this pitch?')) return;
+      const { error } = await db.from('pitches').delete().eq('id', id);
+      if (error) return alert(error.message);
+      loadAllPitches();
+    }
+
+    async function loadAllPitches() {
+      const filter = document.getElementById('status-filter').value;
+      let query = db
+        .from('pitches')
+        .select('*, profiles(id, full_name, whatsapp, is_verified)')
+        .order('created_at', { ascending: false });
+
+      if (filter !== 'ALL') {
+        query = query.eq('status', filter);
+      }
+
+      const { data: pitches, error } = await query;
+      const listEl = document.getElementById('admin-pitches');
+
+      if (error) {
+        listEl.innerHTML = `<p class="text-sm text-red-600">${escapeHtml(error.message)}</p>`;
+        return;
+      }
+
+      if (!pitches || pitches.length === 0) {
+        listEl.innerHTML = `<div class="bg-white border border-slate-200 rounded-xl p-6 text-sm text-slate-500">No pitches found for this filter.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = pitches.map(p => {
+        const owner = p.profiles || {};
+        return `
+          <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div class="flex flex-wrap items-center gap-2 mb-1">
+                  <a href="pitch.html?id=${encodeURIComponent(p.id)}" target="_blank" class="text-lg font-bold text-slate-900 hover:text-indigo-600">
+                    ${escapeHtml(p.title)}
+                  </a>
+                  <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${statusBadge(p.status)}">${escapeHtml(p.status)}</span>
+                  ${p.is_featured ? '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">Featured</span>' : ''}
+                  ${owner.is_verified ? '<span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Verified Founder</span>' : ''}
+                </div>
+                <p class="text-xs text-slate-500">
+                  By <strong>${escapeHtml(owner.full_name || 'User')}</strong>
+                  ${owner.whatsapp ? ` • WhatsApp: ${escapeHtml(owner.whatsapp)}` : ''}
+                  • ${escapeHtml(p.category)} • ${escapeHtml(p.funding_needed)} (${escapeHtml(p.equity_offered)})
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button onclick="setStatus('${p.id}', 'approved')"
+                  class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-emerald-600 text-white hover:bg-emerald-700">
+                  Approve
+                </button>
+                <button onclick="setStatus('${p.id}', 'rejected')"
+                  class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-200 text-slate-800 hover:bg-slate-300">
+                  Reject
+                </button>
+                <button onclick="toggleFeatured('${p.id}', ${p.is_featured})"
+                  class="px-3 py-1.5 text-xs font-semibold rounded-lg ${p.is_featured ? 'bg-amber-500 text-white' : 'bg-amber-100 text-amber-800 hover:bg-amber-200'}">
+                  ${p.is_featured ? 'Unfeature' : 'Feature'}
+                </button>
+                ${owner.id ? `
+                  <button onclick="toggleVerified('${owner.id}', ${owner.is_verified})"
+                    class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-indigo-100 text-indigo-700 hover:bg-indigo-200">
+                    ${owner.is_verified ? 'Unverify User' : 'Verify User'}
+                  </button>
+                ` : ''}
+                <button onclick="deletePitch('${p.id}')"
+                  class="px-3 py-1.5 text-xs font-semibold rounded-lg text-red-600 hover:bg-red-50">
+                  Delete
+                </button>
+              </div>
+            </div>
+            <p class="text-sm text-slate-600">${escapeHtml(p.summary)}</p>
+          </div>
+        `;
+      }).join('');
+    }
+
+    (async () => {
+      const user = await requireAuth();
+      if (!user) return;
+      await updateNavbar();
+
+      const profile = await getCurrentProfile();
+      if (!profile || profile.role !== 'admin') {
+        document.getElementById('admin-guard').classList.remove('hidden');
+        return;
+      }
+
+      document.getElementById('admin-content').classList.remove('hidden');
+      await loadAllPitches();
+    })();
+  </script>
+</body>
+</html>

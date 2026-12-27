@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pitch Details — PitchHub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <nav class="bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <a href="index.html" class="text-xl font-bold text-indigo-600">PitchHub</a>
+    <div class="flex items-center gap-5">
+      <a href="index.html" class="text-sm text-slate-600 hover:text-indigo-600">← All Pitches</a>
+      <div id="nav-auth" class="flex items-center gap-4"></div>
+    </div>
+  </nav>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-4xl w-full mx-auto p-6 space-y-6">
+    <div id="pitch-container" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+      <p class="text-sm text-slate-500">Loading pitch details...</p>
+    </div>
+
+    <!-- Express Interest / Partnership Card -->
+    <div id="interest-card" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+      <h2 class="text-xl font-bold text-slate-900 mb-1">Interested in This Idea?</h2>
+      <p class="text-sm text-slate-500 mb-5">
+        Send a partnership or funding message directly to the entrepreneur.
+      </p>
+
+      <div id="interest-msg" class="hidden mb-4 p-3 rounded-lg text-sm"></div>
+
+      <!-- Shown if logged out -->
+      <div id="login-prompt" class="hidden bg-slate-50 border border-slate-200 rounded-xl p-5 text-center">
+        <p class="text-sm text-slate-700 mb-3">Please log in or create a free account to connect with the founder.</p>
+        <a href="login.html" class="inline-block px-5 py-2 bg-indigo-600 text-white text-sm font-semibold rounded-lg hover:bg-indigo-700">
+          Login / Create Account
+        </a>
+      </div>
+
+      <!-- Shown if logged in -->
+      <form id="interest-form" class="hidden space-y-4">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Your Contact (WhatsApp / Email / Phone) *</label>
+          <input type="text" id="contact_info" required
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            placeholder="e.g., +92 300 1234567 or you@example.com" />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Message / Offer *</label>
+          <textarea id="message" rows="4" required
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            placeholder="Introduce yourself, what kind of partnership or investment you can offer, and next steps..."></textarea>
+        </div>
+        <button type="submit" id="send-btn"
+          class="px-6 py-2.5 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition">
+          Send Interest Message
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <footer class="bg-white border-t border-slate-200 px-6 py-6 text-center text-xs text-slate-500">
+    <p>Always verify identities and agreements independently before transferring any funds.</p>
+  </footer>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const pitchId = params.get('id');
+
+    function escapeHtml(str = '') {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    function showInterestMsg(text, isError = false) {
+      const box = document.getElementById('interest-msg');
+      box.textContent = text;
+      box.className = `mb-4 p-3 rounded-lg text-sm ${
+        isError ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+      }`;
+    }
+
+    async function loadPitch() {
+      const container = document.getElementById('pitch-container');
+
+      if (!pitchId) {
+        container.innerHTML = `<p class="text-red-600 text-sm">No pitch ID provided. <a href="index.html" class="underline">Return home</a>.</p>`;
+        return;
+      }
+
+      const { data: pitch, error } = await db
+        .from('pitches')
+        .select('*, profiles(full_name, is_verified)')
+        .eq('id', pitchId)
+        .single();
+
+      if (error || !pitch) {
+        container.innerHTML = `<p class="text-red-600 text-sm">Pitch not found or not yet approved. <a href="index.html" class="underline">Return home</a>.</p>`;
+        return;
+      }
+
+      const profile = pitch.profiles || {};
+      const verifiedBadge = profile.is_verified
+        ? `<span class="text-xs font-medium px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700">Verified Founder</span>`
+        : '';
+      const deckButton = pitch.deck_url
+        ? `<a href="${encodeURI(pitch.deck_url)}" target="_blank" rel="noopener"
+             class="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 text-white text-sm font-semibold rounded-lg hover:bg-slate-800">
+             Open / Download Pitch Deck ↗
+           </a>`
+        : `<span class="text-xs text-slate-400">No pitch deck attached.</span>`;
+
+      document.title = `${pitch.title} — PitchHub`;
+
+      container.innerHTML = `
+        <div class="flex flex-wrap items-center gap-2 mb-3">
+          <span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700">
+            ${escapeHtml(pitch.category)}
+          </span>
+          ${pitch.is_featured ? '<span class="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-100 text-amber-800">Featured</span>' : ''}
+          ${verifiedBadge}
+        </div>
+
+        <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 mb-2">${escapeHtml(pitch.title)}</h1>
+        <p class="text-sm text-slate-500 mb-6">
+          Posted by <span class="font-medium text-slate-700">${escapeHtml(profile.full_name || 'Entrepreneur')}</span>
+          • ${escapeHtml(pitch.location || 'Remote / Pakistan')}
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div class="text-xs text-slate-500 uppercase tracking-wide">Funding Needed</div>
+            <div class="text-xl font-bold text-slate-900 mt-0.5">${escapeHtml(pitch.funding_needed)}</div>
+          </div>
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4">
+            <div class="text-xs text-slate-500 uppercase tracking-wide">Equity / Terms Offered</div>
+            <div class="text-xl font-bold text-slate-900 mt-0.5">${escapeHtml(pitch.equity_offered)}</div>
+          </div>
+        </div>
+
+        <div class="space-y-5 text-slate-700 leading-relaxed">
+          <div>
+            <h2 class="text-base font-bold text-slate-900 mb-1">Summary</h2>
+            <p>${escapeHtml(pitch.summary)}</p>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900 mb-1">The Problem</h2>
+            <p class="whitespace-pre-line">${escapeHtml(pitch.problem)}</p>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-slate-900 mb-1">The Solution & Business Model</h2>
+            <p class="whitespace-pre-line">${escapeHtml(pitch.solution)}</p>
+          </div>
+        </div>
+
+        <div class="mt-8 pt-6 border-t border-slate-200 flex items-center justify-between flex-wrap gap-3">
+          ${deckButton}
+        </div>
+      `;
+
+      // Show interest card
+      document.getElementById('interest-card').classList.remove('hidden');
+      const user = await getCurrentUser();
+      if (user) {
+        document.getElementById('interest-form').classList.remove('hidden');
+      } else {
+        document.getElementById('login-prompt').classList.remove('hidden');
+      }
+    }
+
+    document.getElementById('interest-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById('send-btn');
+      btn.disabled = true;
+      btn.textContent = 'Sending...';
+
+      try {
+        const user = await requireAuth();
+        if (!user) return;
+
+        const { error } = await db.from('interests').insert({
+          pitch_id: pitchId,
+          investor_id: user.id,
+          contact_info: document.getElementById('contact_info').value.trim(),
+          message: document.getElementById('message').value.trim()
+        });
+
+        if (error) throw error;
+
+        showInterestMsg('Your message has been sent! The entrepreneur can now view it in their Dashboard.');
+        document.getElementById('interest-form').reset();
+      } catch (err) {
+        showInterestMsg(err.message || 'Failed to send message.', true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Send Interest Message';
+      }
+    });
+
+    (async () => {
+      await updateNavbar();
+      await loadPitch();
+    })();
+  </script>
+</body>
+</html>

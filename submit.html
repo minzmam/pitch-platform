@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Submit a Pitch — PitchHub</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-50 min-h-screen flex flex-col">
+
+  <!-- Navbar -->
+  <nav class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between">
+    <a href="index.html" class="text-xl font-bold text-indigo-600">PitchHub</a>
+    <div id="nav-auth" class="flex items-center gap-4"></div>
+  </nav>
+
+  <!-- Main Form -->
+  <main class="flex-1 max-w-3xl w-full mx-auto p-6">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-8">
+      <h1 class="text-2xl font-bold text-slate-900 mb-1">Submit Your Business Pitch</h1>
+      <p class="text-sm text-slate-500 mb-6">
+        Your pitch will be reviewed by our team before going public so investors can trust the platform.
+      </p>
+
+      <div id="form-message" class="hidden mb-5 p-3 rounded-lg text-sm"></div>
+
+      <form id="pitch-form" class="space-y-5">
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Startup / Idea Title *</label>
+          <input type="text" id="title" required
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            placeholder="e.g., Smart Solar Cold Storage for Farmers" />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Category *</label>
+            <select id="category" required
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="Tech">Tech & Software</option>
+              <option value="Agriculture">Agriculture & AgriTech</option>
+              <option value="E-Commerce">E-Commerce & Retail</option>
+              <option value="Education">Education & EdTech</option>
+              <option value="Services">Services & Logistics</option>
+              <option value="Health">Health & Biotech</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">City / Region</label>
+            <input type="text" id="location"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="e.g., Lahore, Pakistan" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Funding Needed *</label>
+            <input type="text" id="funding_needed" required
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="e.g., PKR 1,500,000 or $5,000" />
+          </div>
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1">Equity Offered *</label>
+            <input type="text" id="equity_offered" required
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              placeholder="e.g., 15% Equity or Revenue Share" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">One-Line Summary *</label>
+          <input type="text" id="summary" required maxlength="180"
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            placeholder="Short elevator pitch (shown on cards)" />
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Problem You Are Solving *</label>
+          <textarea id="problem" rows="3" required
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            placeholder="Describe the pain point clearly..."></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Your Solution & Business Model *</label>
+          <textarea id="solution" rows="4" required
+            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            placeholder="Explain how your product works and how it makes money..."></textarea>
+        </div>
+
+        <div>
+          <label class="block text-sm font-medium text-slate-700 mb-1">Pitch Deck (PDF or Image, max 5 MB)</label>
+          <input type="file" id="deck_file" accept=".pdf,image/*"
+            class="block w-full text-sm text-slate-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+        </div>
+
+        <button type="submit" id="submit-btn"
+          class="w-full py-3 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 transition">
+          Submit Pitch for Review
+        </button>
+      </form>
+    </div>
+  </main>
+
+  <script src="js/config.js"></script>
+  <script src="js/auth.js"></script>
+  <script>
+    const msgBox = document.getElementById('form-message');
+    const submitBtn = document.getElementById('submit-btn');
+
+    function showMsg(text, isError = false) {
+      msgBox.textContent = text;
+      msgBox.className = `mb-5 p-3 rounded-lg text-sm ${
+        isError ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+      }`;
+    }
+
+    (async () => {
+      await requireAuth();
+      await updateNavbar();
+    })();
+
+    document.getElementById('pitch-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Uploading...';
+
+      try {
+        const user = await requireAuth();
+        if (!user) return;
+
+        let deck_url = null;
+        const fileInput = document.getElementById('deck_file');
+        const file = fileInput.files[0];
+
+        if (file) {
+          if (file.size > 5 * 1024 * 1024) {
+            throw new Error('File must be 5 MB or smaller.');
+          }
+          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+          const filePath = `${user.id}/${Date.now()}_${safeName}`;
+
+          const { error: uploadError } = await db.storage
+            .from('pitch-decks')
+            .upload(filePath, file);
+
+          if (uploadError) throw uploadError;
+
+          const { data: publicUrlData } = db.storage
+            .from('pitch-decks')
+            .getPublicUrl(filePath);
+
+          deck_url = publicUrlData.publicUrl;
+        }
+
+        const payload = {
+          user_id: user.id,
+          title: document.getElementById('title').value.trim(),
+          category: document.getElementById('category').value,
+          location: document.getElementById('location').value.trim() || null,
+          funding_needed: document.getElementById('funding_needed').value.trim(),
+          equity_offered: document.getElementById('equity_offered').value.trim(),
+          summary: document.getElementById('summary').value.trim(),
+          problem: document.getElementById('problem').value.trim(),
+          solution: document.getElementById('solution').value.trim(),
+          deck_url,
+          status: 'pending'
+        };
+
+        const { error: insertError } = await db.from('pitches').insert(payload);
+        if (insertError) throw insertError;
+
+        showMsg('Pitch submitted! It is now pending admin approval.');
+        document.getElementById('pitch-form').reset();
+        setTimeout(() => (window.location.href = 'dashboard.html'), 1200);
+      } catch (err) {
+        showMsg(err.message || 'Could not submit pitch.', true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Submit Pitch for Review';
+      }
+    });
+  </script>
+</body>
+</html>
